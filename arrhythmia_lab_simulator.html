@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arrhythmia Lab — ECG &amp; Intervention Simulator</title>
+<style>
+  :root {
+    --bg-dark: #090d14;
+    --panel-bg: #111827;
+    --panel-elevated: #172133;
+    --panel-border: #233047;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+    --accent-green: #10b981;
+    --accent-blue: #3b82f6;
+    --accent-amber: #f59e0b;
+    --accent-red: #ef4444;
+    --accent-purple: #8b5cf6;
+    --ecg-green: #00ff66;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    line-height: 1.5;
+    padding: 16px;
+  }
+  .container {
+    max-width: 1340px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    padding: 14px 20px;
+    border-radius: 10px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .badge-edu {
+    font-size: 0.7rem;
+    background: rgba(59, 130, 246, 0.18);
+    color: #60a5fa;
+    border: 1px solid rgba(59, 130, 246, 0.4);
+    padding: 3px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 330px minmax(0, 1fr) 350px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1120px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card-title {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    font-weight: 700;
+    border-bottom: 1px solid var(--panel-border);
+    padding-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  label {
+    display: block;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+    font-weight: 600;
+  }
+  select, button {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 7px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    transition: all 0.15s ease;
+  }
+  select {
+    background: #0b111c;
+    color: #fff;
+    border: 1px solid var(--panel-border);
+    cursor: pointer;
+  }
+  select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  select:focus { outline: none; border-color: var(--accent-blue); }
+  .checkbox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    padding: 9px 10px;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    color: #fcd34d;
+  }
+  .checkbox-row input { margin-top: 3px; cursor: pointer; accent-color: var(--accent-amber); }
+  .scenario-hint {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    background: #0b111c;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 7px 10px;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 600;
+    border: 1px solid transparent;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  .btn-primary {
+    background: var(--accent-blue);
+    color: #fff;
+    justify-content: center;
+  }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-header {
+    background: #1e293b;
+    color: var(--text-main);
+    border-color: #334155;
+    justify-content: center;
+    width: auto;
+    padding: 8px 14px;
+    font-size: 0.84rem;
+  }
+  .btn-header:hover { background: #334155; }
+  .btn-header.active {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.5);
+    color: #34d399;
+  }
+  .btn-time {
+    background: rgba(139, 92, 246, 0.16);
+    color: #c4b5fd;
+    border-color: rgba(139, 92, 246, 0.4);
+    justify-content: center;
+    font-size: 0.83rem;
+  }
+  .btn-time:hover { background: rgba(139, 92, 246, 0.28); }
+  .btn-obs {
+    background: #1e293b;
+    color: #cbd5e1;
+    border-color: #334155;
+    justify-content: center;
+    font-size: 0.83rem;
+  }
+  .btn-obs:hover { background: #293548; }
+  .btn-action {
+    background: #0c1320;
+    color: var(--text-main);
+    border-color: #253349;
+    padding: 9px 11px;
+  }
+  .btn-action:hover {
+    border-color: var(--accent-blue);
+    background: #152036;
+  }
+  .btn-action.btn-shock:hover { border-color: var(--accent-amber); }
+  .btn-action.btn-acls:hover { border-color: var(--accent-red); }
+  .btn-tag {
+    font-size: 0.69rem;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.07);
+    color: var(--text-muted);
+    white-space: nowrap;
+    font-family: 'Courier New', monospace;
+  }
+
+  /* Monitor Section */
+  .ecg-wrapper {
+    position: relative;
+    background: #04070b;
+    border: 1px solid #1b3124;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.7);
+  }
+  canvas#ecgCanvas {
+    display: block;
+    width: 100%;
+    height: 210px;
+  }
+  .ecg-overlay-top {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Courier New', monospace;
+    font-size: 0.78rem;
+    color: var(--ecg-green);
+    pointer-events: none;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+  }
+  .lead-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pulse-led {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #14532d;
+    transition: background 0.06s, box-shadow 0.06s;
+  }
+  .pulse-led.beat {
+    background: #00ff66;
+    box-shadow: 0 0 10px #00ff66;
+  }
+  .pulse-led.off {
+    background: #7f1d1d;
+  }
+  .ecg-event-toast {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(245, 158, 11, 0.7);
+    color: #fde68a;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.78rem;
+    font-weight: 700;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    white-space: nowrap;
+  }
+  .ecg-event-toast.visible { opacity: 1; }
+
+  .vitals-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 640px) {
+    .vitals-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .vital-box {
+    background: #0b101b;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .vital-label {
+    font-size: 0.71rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .vital-val {
+    font-size: 1.4rem;
+    font-weight: 700;
+    font-family: 'Courier New', monospace;
+    margin-top: 2px;
+  }
+  .vital-unit { font-size: 0.73rem; color: var(--text-muted); font-weight: 400; }
+  .c-green { color: var(--accent-green); }
+  .c-amber { color: var(--accent-amber); }
+  .c-red { color: var(--accent-red); }
+  .c-blue { color: #60a5fa; }
+
+  .status-banner {
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.92rem;
+  }
+  .st-stable { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; }
+  .st-caution { background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.45); color: #93c5fd; }
+  .st-urgent { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45); color: #fbbf24; }
+  .st-arrest { background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.65); color: #f87171; animation: pulseBorder 1.1s infinite; }
+  .st-dead { background: #1f1216; border: 1px solid #7f1d1d; color: #fca5a5; }
+  @keyframes pulseBorder {
+    0%, 100% { border-color: rgba(239, 68, 68, 0.95); }
+    50% { border-color: rgba(239, 68, 68, 0.25); }
+  }
+
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.81rem;
+    background: #0b111c;
+    padding: 8px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--panel-border);
+    color: var(--text-muted);
+  }
+  .meta-bar span strong { color: #fff; font-family: 'Courier New', monospace; }
+
+  .info-panel {
+    background: rgba(59, 130, 246, 0.08);
+    border-left: 3px solid var(--accent-blue);
+    padding: 10px 12px;
+    border-radius: 0 7px 7px 0;
+    font-size: 0.85rem;
+  }
+  .info-panel.clinical {
+    background: rgba(16, 185, 129, 0.07);
+    border-left-color: var(--accent-green);
+  }
+  .info-panel strong {
+    color: #93c5fd;
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .info-panel.clinical strong { color: #6ee7b7; }
+
+  /* Log Section */
+  .log-box {
+    height: 600px;
+    overflow-y: auto;
+    background: #070b11;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.82rem;
+  }
+  .log-entry {
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #111827;
+    border-left: 3px solid #475569;
+  }
+  .log-entry.info { border-left-color: var(--accent-blue); }
+  .log-entry.success { border-left-color: var(--accent-green); background: rgba(16, 185, 129, 0.08); }
+  .log-entry.warn { border-left-color: var(--accent-amber); background: rgba(245, 158, 11, 0.08); }
+  .log-entry.danger { border-left-color: var(--accent-red); background: rgba(239, 68, 68, 0.1); }
+  .log-entry.edu { border-left-color: var(--accent-purple); background: rgba(139, 92, 246, 0.09); }
+  .log-time {
+    font-family: 'Courier New', monospace;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+  .btn-mini {
+    width: auto;
+    padding: 3px 8px;
+    font-size: 0.72rem;
+    background: #1e293b;
+    color: var(--text-muted);
+    border-color: #334155;
+  }
+  .btn-mini:hover { color: #fff; background: #293548; }
+
+  footer.disclaimer {
+    background: #111622;
+    border: 1px solid #293245;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 0.79rem;
+    color: var(--text-muted);
+  }
+  footer.disclaimer strong { color: #cbd5e1; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Arrhythmia Lab — ECG &amp; Intervention Simulator <span class="badge-edu">Educational Model</span></h1>
+    <div class="header-actions">
+      <button class="btn-header" id="btnAudio" title="Aktifkan/nonaktifkan suara bip monitor EKG">🔇 Audio Monitor: OFF</button>
+      <button class="btn-header" id="btnReset">↻ Reset Simulasi</button>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- KOLOM KIRI: SETUP SKENARIO & TINDAKAN -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="card">
+        <div class="card-title">1. Konfigurasi Skenario</div>
+        <div>
+          <label for="rhythmSelect">Pilih Irama Awal (12 Skenario)</label>
+          <select id="rhythmSelect">
+            <option value="af" selected>Atrial Fibrillation (AF)</option>
+            <option value="aflutter">Atrial Flutter</option>
+            <option value="svt">Supraventricular Tachycardia (SVT)</option>
+            <option value="wpw">WPW Syndrome (Pre-eksitasi / Bundle of Kent)</option>
+            <option value="vt">Ventricular Tachycardia (VT dengan Nadi)</option>
+            <option value="pvt">Pulseless VT (VT Tanpa Nadi — Arrest)</option>
+            <option value="torsades">Torsades de Pointes (TdP)</option>
+            <option value="brady">Bradikardia Berat</option>
+            <option value="vf">Ventricular Fibrillation (VF — Arrest)</option>
+            <option value="pea">Pulseless Electrical Activity (PEA — Arrest)</option>
+            <option value="asystole">Asistol (Flatline — Arrest)</option>
+            <option value="sinus">Sinus Rhythm (Normal / Baseline)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="stabilitySelect">Kondisi Hemodinamik Awal</label>
+          <select id="stabilitySelect">
+            <option value="stable">Stabil</option>
+            <option value="unstable">Tidak Stabil</option>
+          </select>
+        </div>
+
+        <div class="scenario-hint" id="scenarioHint">Pilih skenario dan kondisi hemodinamik, lalu klik Muat Skenario.</div>
+
+        <div class="checkbox-row" id="structuralBox" style="display:none;">
+          <input type="checkbox" id="structuralHeart">
+          <label for="structuralHeart" style="margin:0; color:#fcd34d; font-weight:500; cursor:pointer;">
+            Komorbid penyakit jantung struktural berat (edge-case: SVT tidak stabil berisiko cepat berdegenerasi ke VF)
+          </label>
+        </div>
+
+        <button class="btn-primary" id="btnLoad">Muat Skenario</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">2. Kontrol Waktu &amp; Intervensi</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn-obs action-ctrl" id="btnObserve" title="Nilai gejala pasien &amp; majukan waktu +1 menit">👁 Observasi (+1m)</button>
+          <button class="btn-time action-ctrl" id="btnAdvance" title="Simulasikan perjalanan waktu +1 menit tanpa terapi">⏩ Majukan +1m</button>
+        </div>
+
+        <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px; font-weight:700; letter-spacing:0.4px;">TINDAKAN MEDIS &amp; RESUSITASI:</div>
+        <button class="btn-action action-ctrl" data-action="rate_control">
+          <span>Obat Kontrol Laju (BB / CCB)</span><span class="btn-tag">AV Block</span>
+        </button>
+        <button class="btn-action action-ctrl" data-action="vagal">
+          <span>Manuver Vagal</span><span class="btn-tag">Fisik</span>
+        </button>
+        <button class="btn-action action-ctrl" data-action="adenosine">
+          <span>Adenosin IV Cepat</span><span class="btn-tag">6–12 mg</span>
+        </button>
+        <button class="btn-action action-ctrl btn-shock" data-action="cardioversion">
+          <span>Kardioversi Tersinkron</span><span class="btn-tag">Sync</span>
+        </button>
+        <button class="btn-action action-ctrl" data-action="antiarrhythmic">
+          <span>Antiaritmia IV (Amiodaron/Prokainamid)</span><span class="btn-tag">Class III/IA</span>
+        </button>
+        <button class="btn-action action-ctrl btn-acls" data-action="defibrillation">
+          <span>Defibrilasi (Unsynchronized)</span><span class="btn-tag">200J Shock</span>
+        </button>
+        <button class="btn-action action-ctrl btn-acls" data-action="cpr_epi">
+          <span>CPR + Epinefrin 1 mg IV</span><span class="btn-tag">ACLS</span>
+        </button>
+        <button class="btn-action action-ctrl" data-action="magnesium">
+          <span>Magnesium Sulfat (MgSO4)</span><span class="btn-tag">2g IV</span>
+        </button>
+        <button class="btn-action action-ctrl" data-action="atropine_pacing">
+          <span>Atropin IV / Transcutaneous Pacing</span><span class="btn-tag">Bradikardia</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- KOLOM TENGAH: MONITOR PASIEN & ECG -->
+    <div class="card">
+      <div class="card-title">Monitor Fisiologis &amp; Gelombang EKG</div>
+
+      <div id="statusBanner" class="status-banner st-stable">
+        <span id="statusText">STATUS: STABIL</span>
+        <span id="rhythmLabel" style="font-family:monospace;">SINUS RHYTHM</span>
+      </div>
+
+      <div class="ecg-wrapper">
+        <div class="ecg-overlay-top">
+          <div class="lead-left">
+            <span class="pulse-led" id="pulseLed"></span>
+            <span id="ecgLeadLabel">LEAD II — 25 mm/s</span>
+          </div>
+          <span id="ecgTypeTag">SHOCKABLE: NO</span>
+        </div>
+        <canvas id="ecgCanvas" width="760" height="210"></canvas>
+        <div class="ecg-event-toast" id="ecgToast"></div>
+      </div>
+
+      <div class="vitals-grid">
+        <div class="vital-box">
+          <div class="vital-label">Heart Rate</div>
+          <div class="vital-val c-green" id="valHR">78 <span class="vital-unit">bpm</span></div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-label">Tekanan Darah</div>
+          <div class="vital-val c-blue" id="valBP">120/80 <span class="vital-unit">mmHg</span></div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-label">SpO2</div>
+          <div class="vital-val c-green" id="valSpo2">98 <span class="vital-unit">%</span></div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-label">Status Nadi</div>
+          <div class="vital-val c-green" id="valPulse">TERABA</div>
+        </div>
+      </div>
+
+      <div class="meta-bar">
+        <span>Waktu Simulasi: <strong id="metaSimTime">00:00</strong></span>
+        <span>Tanpa Terapi Efektif: <strong id="metaUntreated">0 mnt</strong></span>
+        <span>Durasi Arrest: <strong id="metaArrest">0/3 mnt</strong></span>
+        <span>Percobaan Intervensi: <strong id="metaAttempts">0</strong></span>
+      </div>
+
+      <div class="info-panel clinical">
+        <strong>Presentasi Klinis Pasien</strong>
+        <div id="clinicalStatus">Pasien sadar penuh, akral hangat, keluhan minimal.</div>
+      </div>
+
+      <div class="info-panel">
+        <strong>Interpretasi Pola EKG Aktif</strong>
+        <div id="ecgInterpretation">Irama sinus normal: gelombang P tegak mendahului setiap kompleks QRS sempit dengan interval RR reguler.</div>
+      </div>
+    </div>
+
+    <!-- KOLOM KANAN: LOG KEJADIAN -->
+    <div class="card">
+      <div class="card-title">
+        <span>Log Klinis &amp; Catatan Edukasi</span>
+        <button class="btn-mini" id="btnClearLog" title="Bersihkan tampilan log">Bersihkan</button>
+      </div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+  </div>
+
+  <footer class="disclaimer">
+    <strong>DISCLAIMER EDUKASIONAL:</strong> Simulasi ini adalah model edukasional untuk pembelajaran pola irama dan algoritme intervensi ACLS, BUKAN prediksi klinis nyata. Waktu simulasi disederhanakan untuk pembelajaran, bukan estimasi waktu biologis pasien sungguhan. Beberapa respons farmakologis (mis. manuver vagal, adenosin, defibrilasi, CPR) bersifat probabilistik sesuai pola ajar klinis.
+  </footer>
+</div>
+
+<script>
+(() => {
+  // === KONFIGURASI & METADATA IRAMA ===
+  const RHYTHM_INFO = {
+    sinus: {
+      name: "Sinus Rhythm",
+      shockable: "NO",
+      arrest: false,
+      interp: "Gelombang P tegak normal sebelum setiap kompleks QRS sempit, interval PR konstan (120–200 ms), interval RR reguler."
+    },
+    af: {
+      name: "Atrial Fibrillation (AF)",
+      shockable: "NO",
+      arrest: false,
+      interp: "Tidak ada gelombang P diskret (digantikan gelombang fibrilasi 'f' kacau), interval RR ireguler total (irregularly irregular), kompleks QRS sempit."
+    },
+    aflutter: {
+      name: "Atrial Flutter",
+      shockable: "NO",
+      arrest: false,
+      interp: "Gelombang flutter pola gigi gergaji (sawtooth) ~300/mnt pada baseline dengan konduksi AV reguler (mis. blok 2:1 = 150 bpm atau 3:1 = 100 bpm)."
+    },
+    svt: {
+      name: "Supraventricular Tachycardia (SVT)",
+      shockable: "NO",
+      arrest: false,
+      interp: "Takikardia kompleks sempit reguler laju cepat (>150 bpm); gelombang P tersembunyi atau retrograd di dalam/akhir kompleks QRS."
+    },
+    wpw: {
+      name: "WPW Syndrome (Pre-eksitasi / Bundle of Kent)",
+      shockable: "NO",
+      arrest: false,
+      interp: "Jalur aksesori (Bundle of Kent) memintas nodus AV: interval PR memendek, gelombang delta (slurred upstroke) di awal QRS. HINDARI penghambat nodus AV!"
+    },
+    vt: {
+      name: "Ventricular Tachycardia (VT dengan Nadi)",
+      shockable: "SYNC ONLY (ADA NADI)",
+      arrest: false,
+      interp: "Takikardia kompleks QRS lebar (>120 ms), monomorfik, ritme reguler cepat dengan disosiasi AV dan ST-T diskordan. Ada nadi: gunakan Kardioversi Tersinkron/Antiaritmia."
+    },
+    pvt: {
+      name: "Pulseless VT (VT Tanpa Nadi)",
+      shockable: "YES (SHOCKABLE)",
+      arrest: true,
+      interp: "Kompleks QRS lebar monomorfik cepat pada monitor TANPA curah jantung/nadi teraba. Diperlakukan identik dengan VF sebagai irama ARREST SHOCKABLE!"
+    },
+    torsades: {
+      name: "Torsades de Pointes (TdP)",
+      shockable: "YES (DEFIB / MgSO4)",
+      arrest: false,
+      interp: "VT polimorfik dengan aksis kompleks QRS berputar mengelilingi garis isoelektrik (twisting of the points), terkait pemanjangan interval QT."
+    },
+    brady: {
+      name: "Bradikardia Berat",
+      shockable: "NO",
+      arrest: false,
+      interp: "Laju ventrikel sangat lambat (<45 bpm) dengan potensi blok AV atau disfungsi nodus SA; berisiko hipoperfusi dan berlanjut ke asistol."
+    },
+    vf: {
+      name: "Ventricular Fibrillation (VF)",
+      shockable: "YES (SHOCKABLE)",
+      arrest: true,
+      interp: "Aktivitas listrik ventrikel kacau tanpa kompleks QRS teridentifikasi, tanpa curah jantung efektif (irama ARREST SHOCKABLE)."
+    },
+    pea: {
+      name: "Pulseless Electrical Activity (PEA)",
+      shockable: "NO (NON-SHOCKABLE)",
+      arrest: true,
+      interp: "Aktivitas listrik terorganisasi tampak pada monitor EKG, namun TIDAK menghasilkan kontraksi mekanik/nadi teraba. Cari penyebab reversibel (5H/5T)!"
+    },
+    asystole: {
+      name: "Asistol",
+      shockable: "NO (NON-SHOCKABLE)",
+      arrest: true,
+      interp: "Garis datar isoelektrik (flatline); tidak ada depolarisasi listrik maupun aktivitas mekanik ventrikel (NON-SHOCKABLE)."
+    }
+  };
+
+  // === STATE UTAMA SIMULASI ===
+  let state = {};
+  let rng = Math.random; // Memudahkan pengujian deterministik bila diperlukan
+
+  function createInitialState() {
+    return {
+      rhythm: "sinus",
+      hr: 76,
+      sbp: 120,
+      dbp: 78,
+      spo2: 98,
+      pulse: true,
+      unstable: false,
+      structuralHeart: false,
+      alive: true,
+      dead: false,
+      simMinutes: 0,
+      untreated: 0,
+      arrestMinutes: 0,
+      noResusMinutes: 0,
+      attempts: 0,
+      defibCount: 0,
+      cprCycleCount: 0,
+      adenosineCount: 0,
+      atropineCount: 0,
+      rateControlled: false,
+      paced: false,
+      amiodaroneGiven: false,
+      magnesiumGiven: false,
+      epiGiven: false,
+      strokeWarned: false
+    };
+  }
+
+  // === DOM ELEMENTS ===
+  const elRhythm = document.getElementById("rhythmSelect");
+  const elStability = document.getElementById("stabilitySelect");
+  const elStructuralBox = document.getElementById("structuralBox");
+  const elStructural = document.getElementById("structuralHeart");
+  const elScenarioHint = document.getElementById("scenarioHint");
+  const elLog = document.getElementById("logBox");
+  const elToast = document.getElementById("ecgToast");
+  const elPulseLed = document.getElementById("pulseLed");
+  const btnAudio = document.getElementById("btnAudio");
+
+  // === AUDIO MONITOR (WEB AUDIO API, OPSIONAL) ===
+  let audioEnabled = false;
+  let audioCtx = null;
+
+  function ensureAudioCtx() {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, durationMs, type = "sine", gainVal = 0.04) {
+    if (!audioEnabled || !audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      const now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + durationMs / 1000);
+    } catch (_) {}
+  }
+
+  btnAudio.addEventListener("click", () => {
+    audioEnabled = !audioEnabled;
+    if (audioEnabled) {
+      ensureAudioCtx();
+      btnAudio.textContent = "🔊 Audio Monitor: ON";
+      btnAudio.classList.add("active");
+      playTone(880, 70, "sine", 0.04);
+    } else {
+      btnAudio.textContent = "🔇 Audio Monitor: OFF";
+      btnAudio.classList.remove("active");
+    }
+  });
+
+  // === VISUAL TRANSIENT EFFECTS & ECG TIMING ===
+  let toastTimer = null;
+  let shockFlashUntil = 0;
+  let avBlockUntil = 0;
+  let cprEffectUntil = 0;
+  let simClockMs = 0;
+  let lastBeatClockMs = -1000;
+  let currentBeatPeriodMs = 800;
+
+  function triggerMonitorToast(text, durationMs = 2200) {
+    elToast.textContent = text;
+    elToast.classList.add("visible");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      elToast.classList.remove("visible");
+    }, durationMs);
+  }
+
+  // === SINKRONISASI OPSI SKENARIO ===
+  function syncScenarioOptions() {
+    const r = elRhythm.value;
+    elStructuralBox.style.display = (r === "svt") ? "flex" : "none";
+
+    if (["vf", "pvt", "pea", "asystole"].includes(r)) {
+      elStability.value = "unstable";
+      elStability.disabled = true;
+      elScenarioHint.textContent = "Irama henti jantung (Cardiac Arrest): pasien otomatis tidak memiliki nadi (hemodinamik kolaps).";
+    } else if (r === "sinus") {
+      elStability.value = "stable";
+      elStability.disabled = true;
+      elScenarioHint.textContent = "Irama normal baseline untuk membandingkan gelombang EKG dan respons intervensi.";
+    } else {
+      elStability.disabled = false;
+      if (r === "wpw") {
+        elScenarioHint.textContent = "Waspada WPW: hindari penghambat nodus AV (BB, CCB, Adenosin) karena dapat memicu takikardia aksesori cepat / VF.";
+      } else if (r === "torsades") {
+        elScenarioHint.textContent = "Torsades de Pointes berisiko sangat tinggi berdegenerasi cepat ke VF. Terapi kunci: MgSO4 IV & Defibrilasi.";
+      } else if (r === "vt") {
+        elScenarioHint.textContent = "VT dengan nadi: stabil → Antiaritmia IV / Kardioversi; tidak stabil → Kardioversi Tersinkron segera.";
+      } else if (r === "brady") {
+        elScenarioHint.textContent = "Bradikardia berat: tangani dengan Atropin IV atau eskalasi ke Transcutaneous Pacing sebelum jatuh ke Asistol.";
+      } else {
+        elScenarioHint.textContent = "Pilih kondisi Stabil atau Tidak Stabil, lalu klik 'Muat Skenario' untuk memulai kasus.";
+      }
+    }
+  }
+  elRhythm.addEventListener("change", syncScenarioOptions);
+
+  // === LOGGING HELPER ===
+  function addLog(msg, type = "info") {
+    const mm = String(state.simMinutes).padStart(2, "0");
+    const div = document.createElement("div");
+    div.className = `log-entry ${type}`;
+    div.innerHTML = `<div class="log-time">[${mm}:00 | tanpa-terapi:${state.untreated}m | arrest:${state.arrestMinutes}m]</div><div>${msg}</div>`;
+    elLog.prepend(div);
+  }
+
+  // === TRANSISI IRAMA & RESET COUNTER WAJIB ===
+  function transitionToRhythm(newRhythm, reasonText, logType = "danger") {
+    state.rhythm = newRhythm;
+    state.untreated = 0;
+    state.rateControlled = false;
+
+    const isNowArrest = ["vf", "pvt", "pea", "asystole"].includes(newRhythm);
+    if (isNowArrest) {
+      state.pulse = false;
+      state.sbp = 0;
+      state.dbp = 0;
+      state.spo2 = Math.min(state.spo2, 66);
+      state.unstable = true;
+      state.alive = false;
+      state.paced = false;
+      state.arrestMinutes = 0;
+      state.noResusMinutes = 0;
+      state.defibCount = 0;
+      state.cprCycleCount = 0;
+      state.amiodaroneGiven = false;
+      state.epiGiven = false;
+      if (newRhythm === "vf" || newRhythm === "asystole") state.hr = 0;
+      if (newRhythm === "pea") state.hr = 44;
+      if (newRhythm === "pvt") state.hr = 196;
+    } else {
+      state.pulse = true;
+      state.alive = true;
+      state.arrestMinutes = 0;
+      state.noResusMinutes = 0;
+    }
+
+    if (reasonText) {
+      addLog(reasonText, logType);
+    }
+  }
+
+  function restoreToSinus(hr = 80, sbp = 118, dbp = 76, spo2 = 98, msg, logType = "success") {
+    transitionToRhythm("sinus", msg, logType);
+    state.hr = hr;
+    state.sbp = sbp;
+    state.dbp = dbp;
+    state.spo2 = spo2;
+    state.unstable = false;
+    state.paced = false;
+    state.simMinutes += 1;
+    render();
+  }
+
+  // === MUAT SKENARIO BARU ===
+  function loadScenario() {
+    syncScenarioOptions();
+    const r = elRhythm.value;
+    const isUnstable = elStability.value === "unstable";
+    const hasStructural = (r === "svt") && elStructural.checked;
+
+    state = createInitialState();
+    state.rhythm = r;
+    state.unstable = isUnstable;
+    state.structuralHeart = hasStructural;
+
+    shockFlashUntil = 0;
+    avBlockUntil = 0;
+    cprEffectUntil = 0;
+
+    switch (r) {
+      case "sinus":
+        state.hr = 76; state.sbp = 120; state.dbp = 78; state.spo2 = 98;
+        state.unstable = false;
+        break;
+      case "af":
+        state.hr = isUnstable ? 158 : 118;
+        state.sbp = isUnstable ? 82 : 118;
+        state.dbp = isUnstable ? 50 : 76;
+        state.spo2 = isUnstable ? 91 : 97;
+        break;
+      case "aflutter":
+        state.hr = isUnstable ? 150 : 100;
+        state.sbp = isUnstable ? 84 : 120;
+        state.dbp = isUnstable ? 52 : 78;
+        state.spo2 = isUnstable ? 92 : 97;
+        break;
+      case "svt":
+        state.hr = isUnstable ? 194 : 174;
+        state.sbp = isUnstable ? 84 : 114;
+        state.dbp = isUnstable ? 52 : 74;
+        state.spo2 = isUnstable ? 92 : 98;
+        break;
+      case "wpw":
+        state.hr = isUnstable ? 198 : 164;
+        state.sbp = isUnstable ? 82 : 116;
+        state.dbp = isUnstable ? 50 : 76;
+        state.spo2 = isUnstable ? 91 : 97;
+        break;
+      case "vt":
+        state.hr = isUnstable ? 188 : 164;
+        state.sbp = isUnstable ? 78 : 108;
+        state.dbp = isUnstable ? 46 : 68;
+        state.spo2 = isUnstable ? 89 : 96;
+        break;
+      case "pvt":
+        state.hr = 196; state.sbp = 0; state.dbp = 0; state.spo2 = 62;
+        state.pulse = false; state.unstable = true; state.alive = false;
+        break;
+      case "torsades":
+        state.hr = isUnstable ? 216 : 196;
+        state.sbp = isUnstable ? 74 : 96;
+        state.dbp = isUnstable ? 42 : 60;
+        state.spo2 = isUnstable ? 88 : 94;
+        break;
+      case "brady":
+        state.hr = isUnstable ? 32 : 42;
+        state.sbp = isUnstable ? 76 : 104;
+        state.dbp = isUnstable ? 44 : 66;
+        state.spo2 = isUnstable ? 90 : 96;
+        break;
+      case "vf":
+        state.hr = 0; state.sbp = 0; state.dbp = 0; state.spo2 = 60;
+        state.pulse = false; state.unstable = true; state.alive = false;
+        break;
+      case "pea":
+        state.hr = 46; state.sbp = 0; state.dbp = 0; state.spo2 = 60;
+        state.pulse = false; state.unstable = true; state.alive = false;
+        break;
+      case "asystole":
+        state.hr = 0; state.sbp = 0; state.dbp = 0; state.spo2 = 55;
+        state.pulse = false; state.unstable = true; state.alive = false;
+        break;
+    }
+
+    lastBeatClockMs = simClockMs - 2000;
+    currentBeatPeriodMs = 60000 / Math.max(20, state.hr || 60);
+
+    elLog.innerHTML = "";
+    const statusDesc = state.alive ? (state.unstable ? "Tidak Stabil" : "Stabil") : "CARDIAC ARREST";
+    addLog(`Skenario dimuat: <strong>${RHYTHM_INFO[r].name}</strong> (${statusDesc}).`, "info");
+
+    if (r === "svt" && isUnstable && !hasStructural) {
+      addLog("Catatan Edukasi: SVT jarang langsung memicu henti jantung tanpa penyakit jantung struktural berat; pasien tetap takikardia/hipotensi hingga dikoreksi atau berdekompensasi lanjut.", "edu");
+    } else if (r === "svt" && hasStructural) {
+      addLog("Mode Edge-Case Aktif: Komorbid penyakit jantung struktural berat membuat SVT tidak stabil berisiko cepat memicu iskemia & degenerasi ke VF.", "warn");
+    }
+    if (r === "wpw") {
+      addLog("Catatan Farmakologi WPW: HINDARI penghambat nodus AV (Verapamil/Diltiazem, Beta-blocker, Adenosin) karena dapat mengarahkan impuls melalui Bundle of Kent → respons ventrikel ekstrem & risiko VF!", "edu");
+    }
+    if (r === "pea") {
+      addLog("Catatan ACLS PEA: Monitor menunjukkan kompleks QRS, namun nadi karotis TIDAK teraba. Segera lakukan CPR + Epinefrin dan evaluasi 5H/5T (Hipovolemia, Hipoksia, H+, Hipo/Hiperkalemia, Hipotermia; Tension pneumothorax, Tamponade, Toksin, Trombosis paru/koroner).", "edu");
+    }
+    render();
+  }
+
+  // === DESKRIPSI OBSERVASI KLINIS PER KONDISI ===
+  function getClinicalObservationText() {
+    const r = state.rhythm;
+    if (state.dead) return "Tidak ada tanda kehidupan; henti jantung ireversibel pada simulasi.";
+    if (!state.alive) {
+      if (r === "vf" || r === "pvt") return "Pasien tidak responsif, apnea/gasping, nadi karotis tidak teraba. Irama ARREST SHOCKABLE aktif!";
+      return "Pasien tidak responsif, tidak bernapas normal, nadi karotis tidak teraba. Irama ARREST NON-SHOCKABLE!";
+    }
+    if (r === "sinus") {
+      return state.paced
+        ? "Pasien sadar, perfusi membaik dengan capture transcutaneous pacing adekuat; atur analgesik/sedasi dan konsultasi kardiologi."
+        : "Pasien sadar penuh (GCS 15), akral hangat, pengisian kapiler <2 detik, hemodinamik stabil.";
+    }
+    if (r === "af" || r === "aflutter") {
+      if (state.rateControlled) return `Palpitasi jauh berkurang setelah kendali laju (HR ${state.hr} bpm). Evaluasi antikoagulan & etiologi pencetus.`;
+      return state.unstable
+        ? "Pasien tampak gelisah, diaforesis, pucat, mengeluh sesak/nyeri dada akibat respons ventrikel cepat dan hipotensi."
+        : "Pasien sadar namun mengeluh berdebar-debar; pulsasi radialis ireguler (AF) atau cepat reguler (Flutter).";
+    }
+    if (r === "svt") {
+      return state.unstable
+        ? "Pasien pusing berat/presinkop, akral dingin, diaforesis, dan TD menurun — memerlukan terminasi segera."
+        : "Pasien mengeluh jantung berdebar sangat cepat dan rasa penuh di leher, namun kesadaran masih baik.";
+    }
+    if (r === "wpw") {
+      return state.unstable
+        ? "Pasien sangat tidak stabil, takikardia ekstrem dengan potensi konduksi cepat melalui jalur aksesori."
+        : "Pasien berdebar cepat; terdapat gelombang delta pre-eksitasi pada EKG istirahat/konduksi aksesori.";
+    }
+    if (r === "vt") {
+      return state.unstable
+        ? "Pasien hipotensi, diaforesis, nyeri dada/dispnea, perfusi perifer buruk — risiko tinggi jatuh ke VF!"
+        : "Pasien masih memiliki nadi dan sadar, tetapi mengeluh nyeri dada/berdebar berat; VT berpotensi cepat tidak stabil.";
+    }
+    if (r === "torsades") {
+      return "Pasien pusing hebat/presinkop hingga hampir kehilangan kesadaran akibat curah jantung sangat rendah dari TdP.";
+    }
+    if (r === "brady") {
+      return state.unstable
+        ? "Pasien somnolen/lemah berat, akral dingin, hipotensi akibat bradikardia berat — butuh intervensi segera!"
+        : "Pasien merasa lelah dan agak pusing ringan; laju nadi lambat dan perlu pengawasan ketat.";
+    }
+    return "Evaluasi klinis sedang berlangsung.";
+  }
+
+  // === FUNGSI INTI PROGRESI WAKTU: advance() ===
+  function advance(options = {}) {
+    const {
+      effectiveTherapy = false,
+      sourceLabel = "Waktu berjalan (+1 menit)",
+      isResuscitation = false,
+      isObservation = false
+    } = options;
+
+    if (state.dead) return;
+    state.simMinutes += 1;
+
+    // KASUS A: PASIEN SEDANG CARDIAC ARREST (alive === false)
+    if (!state.alive) {
+      state.arrestMinutes += 1;
+      state.untreated += 1;
+
+      if (isResuscitation) {
+        // CPR/Defibrilasi menjaga perfusi minimal sehingga memperpanjang jendela resusitasi & menahan drop SpO2
+        state.spo2 = Math.max(58, Math.min(76, state.spo2 + 4));
+      } else {
+        state.noResusMinutes += 1;
+        state.spo2 = Math.max(0, state.spo2 - 14);
+      }
+
+      const maxArrestWindow = (state.cprCycleCount > 0 || state.defibCount > 0) ? 6 : 3;
+
+      if (state.noResusMinutes >= 3 || state.arrestMinutes >= maxArrestWindow) {
+        state.dead = true;
+        state.hr = 0;
+        state.sbp = 0;
+        state.dbp = 0;
+        state.spo2 = 0;
+        addLog(`Durasi arrest mencapai ${state.arrestMinutes} menit tanpa ROSC (${state.noResusMinutes} mnt tanpa resusitasi efektif). Outcome akhir: <strong>MENINGGAL (SIMULASI)</strong>. Simulasi terkunci.`, "danger");
+      } else {
+        const limitTxt = `${state.arrestMinutes}/${maxArrestWindow} mnt`;
+        addLog(`${sourceLabel}. Pasien masih dalam cardiac arrest (${RHYTHM_INFO[state.rhythm].name}) — durasi arrest: ${limitTxt}.`, isResuscitation ? "warn" : "danger");
+      }
+      render();
+      return;
+    }
+
+    // KASUS B: PASIEN MASIH PUNYA NADI (alive === true)
+    if (effectiveTherapy) {
+      render();
+      return;
+    }
+
+    const r = state.rhythm;
+
+    // Sinus rhythm tidak membutuhkan terapi aritmia -> untreated tetap 0
+    if (r === "sinus") {
+      state.untreated = 0;
+      addLog(`${sourceLabel}. Irama sinus normal stabil dipertahankan.${isObservation ? " Pemeriksaan fisik: perfusi baik, nadi reguler." : ""}`, "info");
+      render();
+      return;
+    }
+
+    // AF/Flutter yang sudah terkontrol lajunya tidak memburuk secara akut saat diobservasi
+    if ((r === "af" || r === "aflutter") && state.rateControlled) {
+      state.untreated = 0;
+      addLog(`${sourceLabel}. Laju ventrikel pada ${RHYTHM_INFO[r].name} tetap terkendali (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg).`, "info");
+      if (!state.strokeWarned) {
+        state.strokeWarned = true;
+        addLog("Catatan Edukasi: Walaupun laju jantung sudah terkontrol, evaluasi skor CHA₂DS₂-VASc & antikoagulan tetap penting untuk mencegah stroke tromboemboli.", "edu");
+      }
+      render();
+      return;
+    }
+
+    // Tidak ada terapi efektif -> naikkan counter untreated untuk irama aktif saat ini
+    state.untreated += 1;
+
+    if (r === "torsades") {
+      if (state.untreated === 1) {
+        state.sbp = Math.max(54, state.sbp - 18);
+        state.dbp = Math.max(30, state.dbp - 12);
+        state.spo2 = Math.max(78, state.spo2 - 7);
+        state.unstable = true;
+        addLog(`${sourceLabel}. Torsades de Pointes berlanjut: perfusi memburuk drastis (TD ${state.sbp}/${state.dbp} mmHg, SpO2 ${state.spo2}%). Berikan MgSO4 atau Defibrilasi segera!`, "warn");
+      } else {
+        transitionToRhythm(
+          "vf",
+          `DETERIORASI KRITIS: Torsades de Pointes tidak tertangani selama ${state.untreated} menit → berdegenerasi menjadi <strong>Ventricular Fibrillation (VF)</strong>! Nadi hilang.`,
+          "danger"
+        );
+      }
+    }
+    else if (r === "vt") {
+      if (state.untreated === 1) {
+        state.sbp = Math.max(56, state.sbp - 18);
+        state.dbp = Math.max(34, state.dbp - 12);
+        state.spo2 = Math.max(80, state.spo2 - 6);
+        state.unstable = true;
+        addLog(`${sourceLabel}. VT berlanjut: curah jantung menurun tajam (TD ${state.sbp}/${state.dbp} mmHg, SpO2 ${state.spo2}%).`, "warn");
+      } else {
+        transitionToRhythm(
+          "vf",
+          `DETERIORASI KRITIS: VT tanpa terapi efektif selama ${state.untreated} menit → berdegenerasi menjadi <strong>Ventricular Fibrillation (VF)</strong>! Nadi hilang.`,
+          "danger"
+        );
+      }
+    }
+    else if (r === "brady") {
+      state.hr = Math.max(14, state.hr - 7);
+      state.sbp = Math.max(48, state.sbp - 11);
+      state.dbp = Math.max(28, state.dbp - 8);
+      state.spo2 = Math.max(78, state.spo2 - 4);
+      if (state.sbp < 90 || state.hr < 35 || state.untreated >= 2) {
+        state.unstable = true;
+      }
+      if (state.hr <= 18 || state.untreated >= 4) {
+        transitionToRhythm(
+          "asystole",
+          `DETERIORASI KRITIS: Bradikardia berat kehilangan pacu otomatisitas → jatuh ke <strong>Asistol</strong>! Nadi hilang.`,
+          "danger"
+        );
+      } else {
+        addLog(`${sourceLabel}. Bradikardia memburuk (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg, SpO2 ${state.spo2}%). Risiko jatuh ke asistol meningkat!`, "warn");
+      }
+    }
+    else if (r === "svt") {
+      if (state.unstable && state.structuralHeart) {
+        if (state.untreated === 1) {
+          state.sbp = Math.max(62, state.sbp - 14);
+          state.dbp = Math.max(38, state.dbp - 10);
+          state.spo2 = Math.max(84, state.spo2 - 5);
+          addLog(`${sourceLabel}. SVT tidak stabil dengan komorbid struktural berat memicu iskemia miokard (TD ${state.sbp}/${state.dbp} mmHg).`, "warn");
+        } else {
+          transitionToRhythm(
+            "vf",
+            `EDGE-CASE DETERIORASI: SVT tidak stabil pada jantung struktural berat berdegenerasi menjadi <strong>Ventricular Fibrillation (VF)</strong>!`,
+            "danger"
+          );
+        }
+      } else if (state.unstable) {
+        if (state.untreated >= 10) {
+          transitionToRhythm(
+            "vf",
+            `DETERIORASI LANJUT: SVT tidak stabil dibiarkan terlalu lama (${state.untreated} mnt) dengan hipoksia/hipotensi berat → berdegenerasi ke <strong>VF</strong>!`,
+            "danger"
+          );
+        } else {
+          state.sbp = Math.max(66, state.sbp - 3);
+          state.dbp = Math.max(40, state.dbp - 2);
+          state.spo2 = Math.max(85, state.spo2 - 1);
+          addLog(`${sourceLabel}. SVT tidak stabil menetap (${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg, SpO2 ${state.spo2}%).`, "warn");
+          if (state.untreated === 2) {
+            addLog("Catatan Edukasi: Tanpa kelainan struktural berat, SVT lebih jarang langsung jatuh ke arrest dibanding VT/TdP, tetapi kondisi tidak stabil tetap memerlukan terminasi segera.", "edu");
+          }
+        }
+      } else {
+        if (state.untreated >= 4) {
+          state.sbp = Math.max(82, state.sbp - 4);
+          state.dbp = Math.max(52, state.dbp - 3);
+          state.spo2 = Math.max(91, state.spo2 - 1);
+          if (state.untreated >= 6) {
+            state.unstable = true;
+            addLog(`${sourceLabel}. SVT berkepanjangan (${state.untreated} mnt) memicu kelelahan hemodinamik → status menjadi <strong>TIDAK STABIL</strong> (TD ${state.sbp}/${state.dbp} mmHg).`, "warn");
+          } else {
+            addLog(`${sourceLabel}. SVT berlangsung lama (${state.untreated} mnt): perfusi mulai sedikit turun (TD ${state.sbp}/${state.dbp} mmHg).`, "warn");
+          }
+        } else {
+          addLog(`${sourceLabel}. SVT stabil menetap (${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg).`, "info");
+        }
+      }
+    }
+    else if (r === "wpw") {
+      if (state.unstable) {
+        if (state.untreated >= 4) {
+          transitionToRhythm(
+            "vf",
+            `DETERIORASI KRITIS WPW: Konduksi jalur aksesori cepat tidak tertangani (${state.untreated} mnt) → berdegenerasi ke <strong>Ventricular Fibrillation (VF)</strong>!`,
+            "danger"
+          );
+        } else {
+          state.hr = Math.min(240, state.hr + 12);
+          state.sbp = Math.max(60, state.sbp - 7);
+          state.dbp = Math.max(36, state.dbp - 5);
+          state.spo2 = Math.max(84, state.spo2 - 2);
+          addLog(`${sourceLabel}. WPW tidak stabil berlanjut (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg). Pertimbangkan Kardioversi Tersinkron segera.`, "warn");
+        }
+      } else {
+        if (state.untreated >= 3) {
+          state.unstable = true;
+          state.hr = Math.min(220, state.hr + 18);
+          state.sbp = Math.max(80, state.sbp - 16);
+          state.dbp = Math.max(50, state.dbp - 10);
+          addLog(`${sourceLabel}. WPW takikardia berlarut (${state.untreated} mnt) → hemodinamik bergeser menjadi <strong>TIDAK STABIL</strong> (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg).`, "warn");
+        } else {
+          addLog(`${sourceLabel}. WPW stabil terobservasi (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg).`, "info");
+        }
+      }
+    }
+    else if (r === "af" || r === "aflutter") {
+      if (state.unstable) {
+        if (state.untreated >= 8) {
+          transitionToRhythm(
+            "vf",
+            `DETERIORASI LANJUT: ${RHYTHM_INFO[r].name} tidak stabil dibiarkan (${state.untreated} mnt) dengan hipotensi berat → memicu iskemia & <strong>VF</strong>!`,
+            "danger"
+          );
+        } else {
+          state.sbp = Math.max(64, state.sbp - 4);
+          state.dbp = Math.max(38, state.dbp - 3);
+          state.spo2 = Math.max(85, state.spo2 - 1);
+          addLog(`${sourceLabel}. ${RHYTHM_INFO[r].name} tidak stabil berlanjut (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg). Pertimbangkan Kardioversi Tersinkron.`, "warn");
+        }
+      } else {
+        if (state.untreated >= 4) {
+          state.sbp = Math.max(84, state.sbp - 3);
+          state.dbp = Math.max(54, state.dbp - 2);
+          state.spo2 = Math.max(92, state.spo2 - 1);
+          if (state.untreated >= 7) {
+            state.unstable = true;
+            addLog(`${sourceLabel}. ${RHYTHM_INFO[r].name} tanpa kendali laju (${state.untreated} mnt) → hemodinamik bergeser menjadi <strong>TIDAK STABIL</strong> (TD ${state.sbp}/${state.dbp} mmHg).`, "warn");
+          } else {
+            addLog(`${sourceLabel}. ${RHYTHM_INFO[r].name} berlangsung lama (${state.untreated} mnt): TD turun ringan (${state.sbp}/${state.dbp} mmHg).`, "warn");
+          }
+        } else {
+          addLog(`${sourceLabel}. ${RHYTHM_INFO[r].name} stabil menetap (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg).`, "info");
+        }
+        if (state.untreated >= 3 && !state.strokeWarned) {
+          state.strokeWarned = true;
+          addLog("Catatan Edukasi: AF/Atrial Flutter tanpa kendali laju & evaluasi antikoagulan meningkatkan risiko tromboemboli/stroke serta takikardiomiopati.", "edu");
+        }
+      }
+    }
+
+    if (isObservation && state.alive && !state.dead) {
+      addLog(`Temuan Observasi: ${getClinicalObservationText()}`, "edu");
+    }
+
+    render();
+  }
+
+  // === INTERVENSI KLINIS ===
+  function handleIntervention(action) {
+    if (state.dead) return;
+    state.attempts += 1;
+    const r = state.rhythm;
+
+    // ---------------------------------------------------------
+    // 1. PASIEN SEDANG CARDIAC ARREST (alive === false: vf, pvt, pea, asystole)
+    // ---------------------------------------------------------
+    if (!state.alive) {
+      const isShockableArrest = (r === "vf" || r === "pvt");
+
+      if (action === "defibrillation") {
+        shockFlashUntil = performance.now() + 450;
+        triggerMonitorToast("⚡ DEFIBRILASI 200J DELIVERED");
+        playTone(520, 140, "sawtooth", 0.06);
+
+        if (isShockableArrest) {
+          state.defibCount += 1;
+          let prob = 0.65 + (state.defibCount - 1) * 0.10;
+          if (state.epiGiven) prob += 0.12;
+          if (state.amiodaroneGiven) prob += 0.18;
+          prob = Math.min(0.96, prob);
+
+          if (rng() < prob) {
+            restoreToSinus(90, 104, 66, 95, `DEFIBRILASI BERHASIL (Shock ke-${state.defibCount}): <strong>ROSC tercapai</strong> dari ${RHYTHM_INFO[r].name}! Irama kembali ke Sinus Rhythm dan nadi teraba.`, "success");
+          } else {
+            addLog(`Defibrilasi ke-${state.defibCount} diberikan pada ${RHYTHM_INFO[r].name}, belum tercapai ROSC. Lanjutkan CPR 2 menit & pertimbangkan Epinefrin/Amiodaron!`, "warn");
+            advance({ effectiveTherapy: false, isResuscitation: true, sourceLabel: "Pasca-defibrilasi + CPR berkualitas (+1 menit)" });
+          }
+        } else {
+          addLog(`TINDAKAN TIDAK TEPAT: ${RHYTHM_INFO[r].name} adalah irama <strong>NON-SHOCKABLE</strong>. Defibrilasi tidak bermanfaat dan menginterupsi kompresi dada!`, "danger");
+          advance({ effectiveTherapy: false, isResuscitation: false, sourceLabel: "Defibrilasi salah indikasi pada non-shockable (+1 menit)" });
+        }
+        return;
+      }
+
+      if (action === "cpr_epi") {
+        cprEffectUntil = performance.now() + 2000;
+        triggerMonitorToast("💓 CPR BERKUALITAS + EPINEFRIN 1 MG IV");
+        state.cprCycleCount += 1;
+        state.epiGiven = true;
+
+        if (r === "pea" || r === "asystole") {
+          const baseProb = (r === "pea") ? 0.28 : 0.15;
+          const prob = Math.min(0.60, baseProb + (state.cprCycleCount - 1) * 0.09);
+          if (rng() < prob) {
+            restoreToSinus(78, 98, 62, 93, `RESUSITASI BERHASIL (Siklus ke-${state.cprCycleCount}): <strong>ROSC tercapai</strong> dari ${RHYTHM_INFO[r].name}! Nadi karotis kembali teraba.`, "success");
+          } else {
+            addLog(`CPR berkualitas + Epinefrin 1 mg IV (Siklus ke-${state.cprCycleCount}) pada ${RHYTHM_INFO[r].name}: perfusi koroner/serebral dipertahankan, namun belum ROSC. Evaluasi penyebab reversibel (5H/5T)!`, "warn");
+            advance({ effectiveTherapy: false, isResuscitation: true, sourceLabel: "Siklus CPR + Epinefrin IV selesai (+1 menit)" });
+          }
+        } else {
+          // VF / pVT
+          addLog(`CPR + Epinefrin 1 mg IV diberikan pada ${RHYTHM_INFO[r].name}: perfusi terjaga & peluang ROSC pada kejutan berikutnya meningkat! Segera berikan <strong>Defibrilasi</strong> untuk menghentikan irama shockable.`, "warn");
+          advance({ effectiveTherapy: false, isResuscitation: true, sourceLabel: "CPR + Epinefrin menjaga perfusi selama VF/pVT (+1 menit)" });
+        }
+        return;
+      }
+
+      if (action === "antiarrhythmic") {
+        if (isShockableArrest) {
+          state.amiodaroneGiven = true;
+          if (state.defibCount >= 1) {
+            addLog(`Amiodaron 300 mg IV diberikan sebagai adjuvan ${RHYTHM_INFO[r].name} refrakter: menstabilkan membran miokard & meningkatkan peluang keberhasilan defibrilasi berikutnya!`, "info");
+            advance({ effectiveTherapy: false, isResuscitation: true, sourceLabel: "Adjuvan Amiodaron IV pada arrest shockable (+1 menit)" });
+          } else {
+            addLog(`Amiodaron IV diberikan, namun pada ${RHYTHM_INFO[r].name} prioritas pertama ACLS adalah <strong>Defibrilasi segera + CPR</strong> sebelum antiaritmia.`, "warn");
+            advance({ effectiveTherapy: false, isResuscitation: false, sourceLabel: "Antiaritmia diberikan sebelum defibrilasi awal (+1 menit)" });
+          }
+        } else {
+          addLog(`Antiaritmia IV (Amiodaron) tidak diindikasikan pada ${RHYTHM_INFO[r].name} (non-shockable). Fokus pada CPR + Epinefrin & cari 5H/5T.`, "danger");
+          advance({ effectiveTherapy: false, isResuscitation: false, sourceLabel: "Antiaritmia tidak relevan pada non-shockable (+1 menit)" });
+        }
+        return;
+      }
+
+      if (action === "magnesium") {
+        if (isShockableArrest) {
+          state.magnesiumGiven = true;
+          addLog(`MgSO4 2g IV diberikan sebagai adjuvan pada ${RHYTHM_INFO[r].name} (bermanfaat bila dicurigai hipomagnesemia / TdP yang memburuk). Tetap prioritaskan Defibrilasi + CPR!`, "info");
+          advance({ effectiveTherapy: false, isResuscitation: true, sourceLabel: "Adjuvan MgSO4 pada VF/pVT (+1 menit)" });
+        } else {
+          addLog(`Magnesium Sulfat rutin tidak mengubah luaran pada ${RHYTHM_INFO[r].name} kecuali bila ada hipomagnesemia berat. Lanjutkan CPR + Epinefrin.`, "warn");
+          advance({ effectiveTherapy: false, isResuscitation: false, sourceLabel: "MgSO4 tidak diindikasikan pada arrest non-shockable (+1 menit)" });
+        }
+        return;
+      }
+
+      if (action === "cardioversion") {
+        addLog("ERROR PROSEDUR: Kardioversi Tersinkron TIDAK BISA dipakai saat cardiac arrest tanpa nadi (sensor tidak dapat menyinkronkan gelombang R dengan aman — gunakan <strong>Defibrilasi</strong> bila VF/pVT!).", "danger");
+        advance({ effectiveTherapy: false, isResuscitation: false, sourceLabel: "Kesalahan sinkronisasi saat arrest (+1 menit)" });
+        return;
+      }
+
+      if (action === "atropine_pacing") {
+        addLog(`Sesuai pedoman ACLS modern, Atropin IV maupun pacing rutin <strong>TIDAK direkomendasikan</strong> untuk ${RHYTHM_INFO[r].name}. Lakukan CPR + Epinefrin (atau Defibrilasi bila shockable).`, "danger");
+        advance({ effectiveTherapy: false, isResuscitation: false, sourceLabel: "Atropin/pacing tidak diindikasikan pada arrest (+1 menit)" });
+        return;
+      }
+
+      addLog(`Tindakan '${action}' tidak efektif saat pasien dalam kondisi cardiac arrest (${RHYTHM_INFO[r].name}). Gunakan algoritme ACLS (Defibrilasi untuk VF/pVT; CPR + Epinefrin untuk PEA/Asistol).`, "danger");
+      advance({ effectiveTherapy: false, isResuscitation: false, sourceLabel: "Intervensi tidak relevan saat arrest (+1 menit)" });
+      return;
+    }
+
+    // ---------------------------------------------------------
+    // 2. PASIEN MEMILIKI NADI (alive === true)
+    // ---------------------------------------------------------
+    switch (action) {
+      case "rate_control": {
+        if (r === "af" || r === "aflutter") {
+          if (state.unstable) {
+            state.sbp = Math.max(58, state.sbp - 10);
+            state.dbp = Math.max(34, state.dbp - 6);
+            addLog("PERINGATAN HEMODINAMIK: Pada AF/Atrial Flutter TIDAK STABIL, pilihannya adalah <strong>Kardioversi Tersinkron</strong>. Obat BB/CCB IV justru memperberat hipotensi!", "danger");
+            if (state.sbp < 60) {
+              transitionToRhythm("pea", "KOLAPS HEMODINAMIK: Hipotensi berat akibat vasodilatasi/inotropik negatif memicu <strong>PEA</strong>!", "danger");
+              state.simMinutes += 1;
+              render();
+            } else {
+              advance({ effectiveTherapy: false, sourceLabel: "Hipotensi akibat kontrol laju pada kondisi tidak stabil (+1 menit)" });
+            }
+          } else if (state.rateControlled) {
+            state.hr = Math.max(52, state.hr - 12);
+            state.sbp = Math.max(88, state.sbp - 10);
+            addLog(`Catatan Klinis: Laju ventrikel sudah terkontrol sebelumnya. Dosis tambahan menurunkan HR ke ${state.hr} bpm dan TD ke ${state.sbp}/${state.dbp} mmHg — waspadai bradikardia/hipotensi berlebih.`, "warn");
+            state.simMinutes += 1;
+            render();
+          } else {
+            state.hr = Math.max(74, Math.min(86, state.hr - 36));
+            state.sbp = Math.min(126, state.sbp + 4);
+            state.dbp = Math.min(82, state.dbp + 2);
+            state.rateControlled = true;
+            state.untreated = 0;
+            state.simMinutes += 1;
+            addLog(`Obat kontrol laju (Beta-blocker / Non-DHP CCB IV) efektif: laju ventrikel turun ke <strong>${state.hr} bpm</strong> dan pengisian diastolik membaik. Irama dasar tetap ${RHYTHM_INFO[r].name}.`, "success");
+            render();
+          }
+        } else if (r === "svt") {
+          if (state.unstable) {
+            state.sbp = Math.max(60, state.sbp - 10);
+            addLog("Pada SVT tidak stabil, <strong>Kardioversi Tersinkron</strong> lebih cepat & aman; BB/CCB IV dapat memperberat hipotensi!", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Kontrol laju IV pada SVT tidak stabil (+1 menit)" });
+          } else if (rng() < 0.60) {
+            restoreToSinus(80, 118, 76, 98, "Penghambat nodus AV (CCB/BB IV) lini kedua berhasil memutus re-entry AV → <strong>SVT terkonversi ke Sinus Rhythm!</strong>", "success");
+          } else {
+            state.hr = Math.max(125, state.hr - 22);
+            addLog(`BB/CCB IV memperlambat HR ke ${state.hr} bpm tetapi belum mengonversi SVT. Coba Manuver Vagal atau Adenosin IV.`, "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "BB/CCB IV belum mengonversi SVT (+1 menit)" });
+          }
+        } else if (r === "wpw") {
+          state.hr = Math.min(245, state.hr + 30);
+          state.sbp = Math.max(54, state.sbp - 18);
+          state.dbp = Math.max(32, state.dbp - 12);
+          if (state.unstable || state.sbp <= 60) {
+            transitionToRhythm("vf", "BAHAYA FATAL WPW: Penghambat nodus AV memaksa seluruh impuls melewati Bundle of Kent dengan frekuensi ekstrem → <strong>degenerasi ke VF!</strong>", "danger");
+            state.simMinutes += 1;
+            render();
+          } else {
+            state.unstable = true;
+            addLog(`BAHAYA FARMAKOLOGI WPW: BB/CCB memblokade nodus AV sehingga konduksi beralih penuh ke jalur aksesori (HR melonjak ke ${state.hr} bpm, TD turun ke ${state.sbp}/${state.dbp} mmHg)! Segera lakukan Kardioversi atau beri Prokainamid.`, "danger");
+            advance({ effectiveTherapy: false, sourceLabel: "Blokade AV pada WPW memicu takikardia aksesori berbahaya (+1 menit)" });
+          }
+        } else if (r === "vt") {
+          state.sbp = Math.max(54, state.sbp - 18);
+          state.dbp = Math.max(32, state.dbp - 12);
+          if (state.unstable || state.sbp <= 60) {
+            transitionToRhythm("vf", "BAHAYA FARMAKOLOGI VT: Pemberian CCB/BB IV pada takikardia ventrikel memicu kolaps hemodinamik → <strong>degenerasi ke VF!</strong>", "danger");
+            state.simMinutes += 1;
+            render();
+          } else {
+            state.unstable = true;
+            addLog(`KONTRAINDIKASI VT: Verapamil/Diltiazem/BB IV pada VT menyebabkan vasodilatasi & depresi miokard berat (TD jatuh ke ${state.sbp}/${state.dbp} mmHg)!`, "danger");
+            advance({ effectiveTherapy: false, sourceLabel: "Efek toksik penghambat nodus AV pada VT (+1 menit)" });
+          }
+        } else if (r === "torsades") {
+          state.sbp = Math.max(54, state.sbp - 14);
+          state.unstable = true;
+          addLog("Obat kontrol laju tidak menghentikan Torsades de Pointes dan memperburuk hipotensi. Gunakan MgSO4 atau Defibrilasi!", "danger");
+          advance({ effectiveTherapy: false, sourceLabel: "Terapi tidak sesuai pada Torsades (+1 menit)" });
+        } else if (r === "brady") {
+          state.hr = Math.max(14, state.hr - 9);
+          state.sbp = Math.max(52, state.sbp - 10);
+          addLog(`KONTRAINDIKASI BERAT: Memberikan BB/CCB pada bradikardia menekan nodus SA/AV lebih lanjut (HR turun ke ${state.hr} bpm)!`, "danger");
+          advance({ effectiveTherapy: false, sourceLabel: "Depresi kronotropik pada bradikardia (+1 menit)" });
+        } else {
+          // sinus
+          if (state.paced) {
+            addLog("Catatan: Pasien sedang ditopang Transcutaneous Pacing (72 bpm); obat kontrol laju tidak diindikasikan.", "warn");
+          } else {
+            state.hr = Math.max(54, state.hr - 10);
+            state.sbp = Math.max(96, state.sbp - 6);
+            addLog(`Catatan: Obat kontrol laju tidak diperlukan pada Sinus Rhythm normal (HR turun ringan ke ${state.hr} bpm).`, "warn");
+          }
+          state.simMinutes += 1;
+          render();
+        }
+        break;
+      }
+
+      case "vagal": {
+        if (r === "svt") {
+          const prob = state.unstable ? 0.25 : 0.45;
+          if (rng() < prob) {
+            restoreToSinus(82, 118, 76, 98, "Manuver vagal (Valsalva / pijat sinus karotis) memutus sirkuit re-entry nodus AV → <strong>SVT terterminasi ke Sinus Rhythm!</strong>", "success");
+          } else {
+            addLog(state.unstable
+              ? "Manuver vagal gagal pada SVT tidak stabil — segera lanjutkan ke <strong>Kardioversi Tersinkron</strong> (atau Adenosin bila akses IV siap)."
+              : "Manuver vagal belum menghentikan SVT. Lanjutkan dengan <strong>Adenosin IV cepat</strong>.", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Manuver vagal belum berhasil (+1 menit)" });
+          }
+        } else if (r === "af" || r === "aflutter") {
+          avBlockUntil = performance.now() + 1800;
+          triggerMonitorToast("⏸ BLOK AV SESAAT (MANUVER VAGAL)");
+          addLog(`Catatan Edukasi: Manuver vagal hanya memperlambat konduksi nodus AV sesaat (menyingkap gelombang ${r === "aflutter" ? "sawtooth flutter" : "f fibrilasi"}) dan <strong>tidak menghentikan</strong> ${RHYTHM_INFO[r].name}.`, "edu");
+          advance({ effectiveTherapy: false, sourceLabel: "Manuver vagal pada AF/Flutter (+1 menit)" });
+        } else if (r === "brady") {
+          state.hr = Math.max(16, state.hr - 6);
+          state.sbp = Math.max(54, state.sbp - 6);
+          addLog(`KONTRAINDIKASI: Stimulasi vagal memperparah tonus parasimpatis pada bradikardia (HR turun ke ${state.hr} bpm)!`, "danger");
+          advance({ effectiveTherapy: false, sourceLabel: "Efek vagal memperberat bradikardia (+1 menit)" });
+        } else if (r === "sinus") {
+          avBlockUntil = performance.now() + 900;
+          triggerMonitorToast("⏸ RESPON VAGAL TRANSIEN");
+          addLog("Manuver vagal pada Sinus Rhythm hanya memperlambat laju nodus SA sesaat lalu kembali normal.", "info");
+          state.simMinutes += 1;
+          render();
+        } else {
+          addLog(`Manuver vagal tidak efektif untuk ${RHYTHM_INFO[r].name}${r === "wpw" ? " (hindari memperlambat nodus AV secara refleks pada WPW pre-eksitasi)." : "."}`, "warn");
+          advance({ effectiveTherapy: false, sourceLabel: "Manuver vagal tidak efektif (+1 menit)" });
+        }
+        break;
+      }
+
+      case "adenosine": {
+        state.adenosineCount += 1;
+        if (r === "svt") {
+          const prob = state.adenosineCount === 1 ? 0.82 : 0.92;
+          if (rng() < prob) {
+            restoreToSinus(80, 118, 76, 98, `Adenosin IV cepat (${state.adenosineCount === 1 ? "6 mg" : "12 mg"}) memblokade nodus AV sesaat & memutus sirkuit re-entry → <strong>SVT terkonversi ke Sinus Rhythm!</strong>`, "success");
+          } else {
+            avBlockUntil = performance.now() + 1400;
+            triggerMonitorToast("⏸ JEDA ADENOSIN — RE-ENTRY KEMBALI");
+            addLog("Dosis Adenosin menyebabkan jeda singkat namun sirkuit SVT kembali muncul. Ulangi dosis 12 mg IV cepat atau lakukan Kardioversi.", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Adenosin gagal terminasi SVT (+1 menit)" });
+          }
+        } else if (r === "af" || r === "aflutter") {
+          avBlockUntil = performance.now() + 2600;
+          triggerMonitorToast(r === "aflutter" ? "⏸ BLOK AV: GELOMBANG SAWTOOTH TERLIHAT" : "⏸ BLOK AV: GELOMBANG f TERLIHAT");
+          addLog(`Catatan Diagnostik Edukasi: Adenosin memicu blok AV transien selama beberapa detik yang menyingkap jelas gelombang ${r === "aflutter" ? "flutter (gergaji)" : "fibrilasi 'f'"} pada monitor, namun <strong>tidak menghentikan</strong> ${RHYTHM_INFO[r].name}.`, "edu");
+          advance({ effectiveTherapy: false, sourceLabel: "Adenosin menyingkap aktivitas atrium AF/Flutter (+1 menit)" });
+        } else if (r === "wpw") {
+          state.hr = Math.min(242, state.hr + 24);
+          state.sbp = Math.max(58, state.sbp - 14);
+          if (state.unstable || state.sbp <= 60) {
+            transitionToRhythm("vf", "BAHAYA WPW: Adenosin memblokade nodus AV sehingga memicu konduksi cepat jalur aksesori → <strong>berdegenerasi ke VF!</strong>", "danger");
+            state.simMinutes += 1;
+            render();
+          } else {
+            state.unstable = true;
+            addLog(`PERINGATAN WPW: Adenosin memblokade nodus AV dan mendorong impuls ke Bundle of Kent (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg)!`, "danger");
+            advance({ effectiveTherapy: false, sourceLabel: "Adenosin pada WPW memicu konduksi jalur aksesori (+1 menit)" });
+          }
+        } else if (r === "brady") {
+          state.hr = Math.max(15, state.hr - 12);
+          state.sbp = Math.max(50, state.sbp - 12);
+          avBlockUntil = performance.now() + 1800;
+          triggerMonitorToast("⏸ BLOK AV / HENTI SINUS TRANSIEN!");
+          addLog(`KONTRAINDIKASI BERAT: Adenosin memperpanjang blok AV/henti sinus pada bradikardia berat (HR jatuh ke ${state.hr} bpm)!`, "danger");
+          advance({ effectiveTherapy: false, sourceLabel: "Blok AV akibat Adenosin pada bradikardia (+1 menit)" });
+        } else if (r === "sinus") {
+          avBlockUntil = performance.now() + 1500;
+          triggerMonitorToast("⏸ JEDA SINUS TRANSIEN (ADENOSIN)");
+          addLog("Adenosin pada irama sinus menyebabkan jeda nodus AV/SA transien (flushing/sesak sesaat) lalu pulih ke Sinus Rhythm.", "warn");
+          state.simMinutes += 1;
+          render();
+        } else {
+          // VT / Torsades
+          state.sbp = Math.max(58, state.sbp - 6);
+          addLog(`Adenosin tidak efektif pada takikardia ventrikel (${RHYTHM_INFO[r].name}) dan membuang waktu perfusi!`, "danger");
+          advance({ effectiveTherapy: false, sourceLabel: "Adenosin tidak efektif pada aritmia ventrikel (+1 menit)" });
+        }
+        break;
+      }
+
+      case "cardioversion": {
+        shockFlashUntil = performance.now() + 450;
+        playTone(460, 120, "triangle", 0.05);
+
+        if (["af", "aflutter", "svt", "wpw", "vt"].includes(r)) {
+          triggerMonitorToast("⚡ KARDIOVERSI TERSINKRON DELIVERED");
+          if (rng() < 0.92) {
+            const extraNote = ((r === "af" || r === "aflutter") && !state.unstable)
+              ? " Catatan: pada AF/Flutter stabil >48 jam, pastikan evaluasi trombus/antikoagulasi sebelum kardioversi elektif."
+              : "";
+            restoreToSinus(80, 118, 76, 98, `Kardioversi tersinkron berhasil mengonversi <strong>${RHYTHM_INFO[r].name}</strong> menjadi <strong>Sinus Rhythm!</strong>${extraNote}`, "success");
+          } else {
+            addLog("Kardioversi tersinkron pertama belum mengonversi irama. Periksa marker sinkronisasi R & naikkan energi bertahap.", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Kardioversi gagal konversi (+1 menit)" });
+          }
+        } else if (r === "torsades") {
+          triggerMonitorToast("⚠ SYNC GAGAL (QRS POLIMORFIK)");
+          addLog("Kegagalan Sinkronisasi: Pada Torsades de Pointes, amplitudo & aksis QRS berubah-ubah sehingga mesin gagal sinkron. Gunakan <strong>Defibrilasi (Unsynchronized)</strong> + <strong>MgSO4 IV</strong>!", "warn");
+          advance({ effectiveTherapy: false, sourceLabel: "Sinkronisasi gagal pada Torsades (+1 menit)" });
+        } else if (r === "brady") {
+          addLog("Kardioversi tersinkron tidak diindikasikan pada Bradikardia Berat (bukan takiaritmia). Gunakan Atropin IV / Transcutaneous Pacing.", "danger");
+          advance({ effectiveTherapy: false, sourceLabel: "Kardioversi di luar indikasi pada bradikardia (+1 menit)" });
+        } else {
+          // Sinus
+          if (rng() < 0.25) {
+            transitionToRhythm("vf", "BAHAYA PROSEDUR: Kejutan listrik yang tidak perlu pada Sinus Rhythm memicu gangguan repolarisasi → <strong>Ventricular Fibrillation (VF)!</strong>", "danger");
+            state.simMinutes += 1;
+            render();
+          } else {
+            state.hr = Math.min(115, state.hr + 18);
+            addLog("PERINGATAN: Pasien sudah dalam Sinus Rhythm! Kardioversi tidak diindikasikan dan berisiko memicu aritmia iatrogenik.", "danger");
+            state.simMinutes += 1;
+            render();
+          }
+        }
+        break;
+      }
+
+      case "antiarrhythmic": {
+        if (r === "vt") {
+          if (state.unstable) {
+            state.sbp = Math.max(56, state.sbp - 12);
+            addLog(`Peringatan ACLS: VT tidak stabil membutuhkan <strong>Kardioversi Tersinkron</strong> segera! Infus antiaritmia terlalu lambat dan menurunkan TD ke ${state.sbp}/${state.dbp} mmHg.`, "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Antiaritmia IV pada VT tidak stabil (+1 menit)" });
+          } else if (rng() < 0.75) {
+            restoreToSinus(82, 116, 74, 97, "Infus Antiaritmia IV (Amiodaron 150 mg / Prokainamid) berhasil mengonversi <strong>VT stabil ke Sinus Rhythm!</strong>", "success");
+          } else {
+            state.sbp = Math.max(66, state.sbp - 12);
+            state.unstable = true;
+            addLog(`Antiaritmia IV belum mengonversi VT dan efek vasodilatasi menurunkan tekanan darah ke ${state.sbp}/${state.dbp} mmHg! Siapkan Kardioversi Tersinkron.`, "danger");
+            advance({ effectiveTherapy: false, sourceLabel: "Antiaritmia gagal & TD turun pada VT (+1 menit)" });
+          }
+        } else if (r === "wpw") {
+          if (!state.unstable && rng() < 0.78) {
+            restoreToSinus(78, 118, 76, 98, "Prokainamid IV (pilihan aman pada WPW stabil) memperpanjang periode refrakter jalur aksesori → <strong>kembali ke Sinus Rhythm!</strong> Rujuk ablasi kateter.", "success");
+          } else if (state.unstable) {
+            addLog("Pada WPW tidak stabil, Kardioversi Tersinkron adalah prioritas utama dibanding menunggu infus antiaritmia.", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Menunggu antiaritmia pada WPW tidak stabil (+1 menit)" });
+          } else {
+            addLog("Infus Prokainamid IV belum mengonversi WPW; lanjutkan observasi ketat atau siapkan kardioversi.", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Prokainamid pada WPW belum efektif (+1 menit)" });
+          }
+        } else if (r === "af" || r === "aflutter") {
+          if (state.unstable) {
+            state.sbp = Math.max(64, state.sbp - 8);
+            addLog(`Pada ${RHYTHM_INFO[r].name} tidak stabil, prioritaskan <strong>Kardioversi Tersinkron</strong> daripada infus antiaritmia.`, "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Antiaritmia pada AF/Flutter tidak stabil (+1 menit)" });
+          } else if (rng() < 0.55) {
+            restoreToSinus(78, 118, 76, 98, `Kardioversi farmakologis dengan antiaritmia IV berhasil mengonversi ${RHYTHM_INFO[r].name} ke Sinus Rhythm.`, "success");
+          } else {
+            addLog(`Infus antiaritmia belum mengonversi ${RHYTHM_INFO[r].name}. Dapat beralih ke kontrol laju atau kardioversi elektrik bila perlu.`, "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Antiaritmia belum mengonversi AF/Flutter (+1 menit)" });
+          }
+        } else if (r === "svt") {
+          if (!state.unstable && rng() < 0.50) {
+            restoreToSinus(80, 118, 76, 98, "Antiaritmia IV membantu memutus SVT refrakter → kembali ke Sinus Rhythm (meski Vagal/Adenosin tetap lini pertama).", "success");
+          } else {
+            addLog("Antiaritmia IV bukan lini pertama pada SVT — gunakan Manuver Vagal / Adenosin (stabil) atau Kardioversi Tersinkron (tidak stabil).", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Antiaritmia kurang optimal untuk SVT (+1 menit)" });
+          }
+        } else if (r === "torsades") {
+          state.sbp = Math.max(50, state.sbp - 16);
+          state.unstable = true;
+          addLog("KONTRAINDIKASI FATAL (TdP): Amiodaron/Prokainamid memperpanjang interval QT dan <strong>MEMPERBURUK Torsades de Pointes</strong>! Gunakan MgSO4 IV atau Defibrilasi.", "danger");
+          advance({ effectiveTherapy: false, sourceLabel: "Pemanjangan QT memperburuk Torsades (+1 menit)" });
+        } else if (r === "brady") {
+          state.hr = Math.max(16, state.hr - 6);
+          state.sbp = Math.max(54, state.sbp - 10);
+          addLog(`KONTRAINDIKASI: Antiaritmia IV menekan otomatisitas & konduksi pada bradikardia (HR ${state.hr} bpm, TD ${state.sbp}/${state.dbp} mmHg)!`, "danger");
+          advance({ effectiveTherapy: false, sourceLabel: "Antiaritmia memperburuk bradikardia (+1 menit)" });
+        } else {
+          // sinus
+          state.sbp = Math.max(92, state.sbp - 8);
+          addLog(`Antiaritmia IV tidak diperlukan pada Sinus Rhythm normal (menyebabkan penurunan TD ringan ke ${state.sbp}/${state.dbp} mmHg).`, "warn");
+          state.simMinutes += 1;
+          render();
+        }
+        break;
+      }
+
+      case "defibrillation": {
+        shockFlashUntil = performance.now() + 450;
+        playTone(520, 140, "sawtooth", 0.06);
+
+        if (r === "torsades") {
+          triggerMonitorToast("⚡ DEFIBRILASI 200J PADA TdP");
+          if (rng() < 0.90) {
+            restoreToSinus(86, 110, 70, 96, "Defibrilasi energi tinggi berhasil menghentikan <strong>Torsades de Pointes</strong> → kembali ke Sinus Rhythm! Jangan lupa berikan MgSO4 untuk mencegah rekurensi.", "success");
+          } else {
+            addLog("Defibrilasi belum menghentikan TdP. Segera berikan <strong>Magnesium Sulfat 2g IV</strong> dan ulangi kejutan bila menetap.", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "Defibrilasi TdP belum berhasil (+1 menit)" });
+          }
+        } else {
+          triggerMonitorToast("⚠ UNSYNCHRONIZED SHOCK ON PULSE!");
+          const rOnTProb = ["vt", "wpw", "svt"].includes(r) ? 0.50 : 0.35;
+          if (rng() < rOnTProb) {
+            transitionToRhythm(
+              "vf",
+              `FENOMENA R-ON-T! Kejutan Defibrilasi unsynchronized pada pasien yang masih bernadi (${RHYTHM_INFO[r].name}) jatuh di fase rentan gelombang T → memicu <strong>Ventricular Fibrillation (VF)!</strong>`,
+              "danger"
+            );
+            state.simMinutes += 1;
+            render();
+          } else {
+            addLog(`BAHAYA R-ON-T: Pasien masih memiliki nadi (${RHYTHM_INFO[r].name})! Jangan gunakan Defibrilasi unsynchronized — gunakan <strong>Kardioversi Tersinkron</strong> bila takiaritmia memerlukan kejutan listrik.`, "danger");
+            advance({ effectiveTherapy: false, sourceLabel: "Defibrilasi berisiko pada pasien bernadi (+1 menit)" });
+          }
+        }
+        break;
+      }
+
+      case "cpr_epi": {
+        if (r === "brady") {
+          state.hr = Math.min(130, state.hr + 32);
+          state.sbp = Math.min(148, state.sbp + 28);
+          state.dbp = Math.min(92, state.dbp + 14);
+          addLog("PERINGATAN: Pasien bradikardia masih memiliki nadi — CPR tidak dilakukan! Efek bolus Epinefrin 1 mg IV terlalu agresif (pada bradikardia refrakter gunakan titrasi infus Epinefrin 2–10 mcg/mnt, bukan bolus 1 mg arrest).", "warn");
+          state.simMinutes += 1;
+          render();
+        } else if (r === "sinus") {
+          state.hr = Math.min(145, state.hr + 40);
+          state.sbp = Math.min(180, state.sbp + 40);
+          addLog("BAHAYA IATROGENIK: Pasien sadar/bernadi normal (Sinus Rhythm)! CPR & bolus Epinefrin 1 mg IV memicu lonjakan takikardia dan hipertensi berat!", "danger");
+          state.simMinutes += 1;
+          render();
+        } else {
+          state.hr = Math.min(245, state.hr + 24);
+          state.sbp = Math.min(155, state.sbp + 16);
+          addLog(`BAHAYA: Pasien ${RHYTHM_INFO[r].name} masih memiliki nadi! Jangan lakukan CPR; bolus Epinefrin 1 mg IV justru memicu lonjakan simpatis berbahaya & risiko VF!`, "danger");
+          if ((r === "vt" || r === "torsades" || r === "wpw") && rng() < 0.45) {
+            transitionToRhythm("vf", `LONJAKAN KATEKOLAMIN: Bolus Epinefrin 1 mg IV pada ${RHYTHM_INFO[r].name} memicu instabilitas listrik → <strong>Ventricular Fibrillation (VF)!</strong>`, "danger");
+            state.simMinutes += 1;
+            render();
+          } else {
+            advance({ effectiveTherapy: false, sourceLabel: "Bolus Epinefrin tidak sesuai pada takiaritmia bernadi (+1 menit)" });
+          }
+        }
+        break;
+      }
+
+      case "magnesium": {
+        if (r === "torsades") {
+          const prob = state.magnesiumGiven ? 0.96 : 0.88;
+          state.magnesiumGiven = true;
+          if (rng() < prob) {
+            restoreToSinus(84, 114, 72, 97, "Magnesium Sulfat 2g IV berhasil menstabilkan membran miokard (mencegah early afterdepolarizations) → <strong>Torsades de Pointes berhenti ke Sinus Rhythm!</strong>", "success");
+          } else {
+            addLog("Bolus MgSO4 pertama belum menghentikan Torsades sepenuhnya; dapat diulang atau lakukan Defibrilasi bila hemodinamik memburuk.", "warn");
+            advance({ effectiveTherapy: false, sourceLabel: "MgSO4 dosis awal belum menghentikan TdP (+1 menit)" });
+          }
+        } else if (r === "sinus") {
+          state.sbp = Math.max(96, state.sbp - 5);
+          addLog("MgSO4 IV bukan terapi untuk Sinus Rhythm normal (menyebabkan vasodilatasi ringan/flushing).", "info");
+          state.simMinutes += 1;
+          render();
+        } else {
+          state.sbp = Math.max(60, state.sbp - 5);
+          addLog(`Magnesium Sulfat bukan terapi definitif untuk ${RHYTHM_INFO[r].name} (indikasi utama MgSO4 akut adalah Torsades de Pointes).`, "warn");
+          advance({ effectiveTherapy: false, sourceLabel: "MgSO4 di luar indikasi utama (+1 menit)" });
+        }
+        break;
+      }
+
+      case "atropine_pacing": {
+        if (r === "brady") {
+          state.atropineCount += 1;
+          if (state.atropineCount === 1) {
+            if (rng() < 0.72) {
+              restoreToSinus(74, 114, 72, 97, "Atropin 1 mg IV efektif menghambat tonus vagal → <strong>laju jantung &amp; tekanan darah kembali stabil ke Sinus Rhythm!</strong>", "success");
+            } else {
+              addLog("Atropin 1 mg IV belum memberikan respons adekuat (kemungkinan blok AV derajat tinggi infranodal). Klik sekali lagi untuk mengaktifkan <strong>Transcutaneous Pacing (TCP)</strong>!", "warn");
+              advance({ effectiveTherapy: false, sourceLabel: "Respons atropin belum adekuat — siap eskalasi TCP (+1 menit)" });
+            }
+          } else {
+            triggerMonitorToast("⚡ TRANSCUTANEOUS PACING CAPTURED");
+            state.paced = true;
+            transitionToRhythm("sinus", "<strong>Transcutaneous Pacing (TCP) berhasil capture mekanik &amp; elektrik!</strong> Laju jantung dipertahankan di 72 bpm dan perfusi stabil.", "success");
+            state.paced = true; // pertahankan flag pacing spikes di monitor
+            state.hr = 72; state.sbp = 112; state.dbp = 70; state.spo2 = 97; state.unstable = false;
+            state.simMinutes += 1;
+            render();
+          }
+        } else if (r === "sinus") {
+          if (state.paced) {
+            addLog("Transcutaneous Pacing (TCP) sudah aktif dengan capture adekuat pada 72 bpm.", "info");
+          } else {
+            state.hr = Math.min(130, state.hr + 22);
+            addLog(`Atropin/pacing tidak diperlukan pada Sinus Rhythm normal (Atropin menaikkan HR menjadi ${state.hr} bpm).`, "warn");
+          }
+          state.simMinutes += 1;
+          render();
+        } else {
+          state.hr = Math.min(245, state.hr + 18);
+          state.sbp = Math.max(58, state.sbp - 8);
+          addLog(`KONTRAINDIKASI: Atropin/pacing mempercepat laju jantung (HR naik ke ${state.hr} bpm) dan memperburuk ${RHYTHM_INFO[r].name}!`, "danger");
+          if ((r === "vt" || r === "wpw" || r === "torsades") && state.unstable && rng() < 0.35) {
+            transitionToRhythm("vf", `EFEK KRONOTROPIK BURUK: Akselerasi laju jantung oleh Atropin pada ${RHYTHM_INFO[r].name} memicu <strong>VF!</strong>`, "danger");
+            state.simMinutes += 1;
+            render();
+          } else {
+            advance({ effectiveTherapy: false, sourceLabel: "Pemberian atropin pada takiaritmia (+1 menit)" });
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // === RENDER UI ===
+  function render() {
+    const info = RHYTHM_INFO[state.rhythm];
+    document.getElementById("rhythmLabel").textContent = state.paced ? "TRANSCUTANEOUS PACED (72 BPM)" : info.name.toUpperCase();
+    document.getElementById("ecgInterpretation").textContent = state.paced
+      ? "Spike pacing vertikal sebelum setiap kompleks QRS yang melebar (mechanical & electrical capture adekuat)."
+      : info.interp;
+    document.getElementById("ecgTypeTag").textContent = `SHOCKABLE: ${info.shockable}`;
+    document.getElementById("clinicalStatus").textContent = getClinicalObservationText();
+
+    const elHR = document.getElementById("valHR");
+    const elBP = document.getElementById("valBP");
+    const elSpo2 = document.getElementById("valSpo2");
+    const elPulse = document.getElementById("valPulse");
+
+    elHR.innerHTML = `${state.hr} <span class="vital-unit">bpm</span>`;
+    elHR.className = "vital-val " + (!state.alive || state.hr > 150 || state.hr < 45 ? "c-red" : (state.hr > 100 ? "c-amber" : "c-green"));
+
+    elBP.innerHTML = `${state.sbp}/${state.dbp} <span class="vital-unit">mmHg</span>`;
+    elBP.className = "vital-val " + (!state.alive || state.sbp < 90 ? "c-red" : "c-blue");
+
+    elSpo2.innerHTML = `${state.spo2} <span class="vital-unit">%</span>`;
+    elSpo2.className = "vital-val " + (state.spo2 < 90 ? "c-red" : (state.spo2 < 94 ? "c-amber" : "c-green"));
+
+    elPulse.textContent = state.pulse ? "TERABA" : "TIDAK ADA";
+    elPulse.className = "vital-val " + (state.pulse ? "c-green" : "c-red");
+
+    const maxArrestWindow = (state.cprCycleCount > 0 || state.defibCount > 0) ? 6 : 3;
+    document.getElementById("metaSimTime").textContent = `${String(state.simMinutes).padStart(2, "0")}:00`;
+    document.getElementById("metaUntreated").textContent = `${state.untreated} mnt`;
+    document.getElementById("metaArrest").textContent = state.alive ? "0 mnt" : `${state.arrestMinutes}/${maxArrestWindow} mnt`;
+    document.getElementById("metaAttempts").textContent = state.attempts;
+
+    const banner = document.getElementById("statusBanner");
+    const stText = document.getElementById("statusText");
+    if (state.dead) {
+      banner.className = "status-banner st-dead";
+      stText.textContent = "STATUS AKHIR: MENINGGAL (SIMULASI)";
+    } else if (!state.alive) {
+      banner.className = "status-banner st-arrest";
+      stText.textContent = "STATUS: CARDIAC ARREST — RESUSITASI ACLS SEGERA!";
+    } else if (state.unstable) {
+      banner.className = "status-banner st-urgent";
+      stText.textContent = "STATUS: TIDAK STABIL — TINDAKAN SEGERA!";
+    } else if (["vt", "torsades", "brady", "wpw"].includes(state.rhythm)) {
+      banner.className = "status-banner st-caution";
+      stText.textContent = "STATUS: STABIL (RISIKO TINGGI — BUTUH TERAPI)";
+    } else {
+      banner.className = "status-banner st-stable";
+      stText.textContent = "STATUS: STABIL";
+    }
+
+    if (!state.pulse) {
+      elPulseLed.className = "pulse-led off";
+    }
+
+    document.querySelectorAll(".action-ctrl").forEach(btn => {
+      btn.disabled = state.dead;
+    });
+  }
+
+  // === GENERATOR GELOMBANG EKG REAL-TIME (SWEEPING MONITOR, 25 mm/s TERKALIBRASI) ===
+  const canvas = document.getElementById("ecgCanvas");
+  const ctx = canvas.getContext("2d");
+
+  let lastFrameTime = null;
+  let sweepX = 0;
+  let traceMin = [];
+  let traceMax = [];
+  let canvasCssWidth = 760;
+  let canvasCssHeight = 210;
+  let ledOffTimer = null;
+
+  // 1 kotak kecil = 5px (40ms), 1 kotak besar = 25px (200ms) -> 25 mm/s = 125 px/detik
+  const PX_PER_SEC = 125;
+  const MS_PER_PX = 1000 / PX_PER_SEC; // 8 ms/px
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvasCssWidth = Math.round(rect.width);
+    canvasCssHeight = Math.round(rect.height);
+    if (canvas.width !== Math.round(canvasCssWidth * dpr) || canvas.height !== Math.round(canvasCssHeight * dpr)) {
+      canvas.width = Math.round(canvasCssWidth * dpr);
+      canvas.height = Math.round(canvasCssHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      traceMin = new Array(canvasCssWidth).fill(null);
+      traceMax = new Array(canvasCssWidth).fill(null);
+      sweepX = sweepX % canvasCssWidth;
+    }
+  }
+
+  function gaussian(dt, center, sigma, amp) {
+    const z = (dt - center) / sigma;
+    return amp * Math.exp(-0.5 * z * z);
+  }
+
+  function triggerBeatIndicator() {
+    if (!state.pulse || state.dead) return;
+    elPulseLed.className = "pulse-led beat";
+    if (ledOffTimer) clearTimeout(ledOffTimer);
+    ledOffTimer = setTimeout(() => {
+      elPulseLed.className = state.pulse ? "pulse-led" : "pulse-led off";
+    }, 95);
+    playTone(state.unstable ? 980 : 880, 55, "sine", 0.035);
+  }
+
+  function computeSample(tMs, allowBeatTrigger = false) {
+    const r = state.rhythm;
+
+    if (state.dead || r === "asystole") {
+      return Math.sin(tMs * 0.002) * 0.7 + (Math.random() - 0.5) * 1.1;
+    }
+
+    // Efek CPR mekanis di monitor saat siklus CPR aktif
+    let cprArtifact = 0;
+    if (performance.now() < cprEffectUntil) {
+      // Kompresi 110/mnt (~545 ms periode)
+      cprArtifact = Math.sin((tMs % 545) / 545 * Math.PI * 2) * 14;
+    }
+
+    if (r === "vf") {
+      // VF kasar awal -> sedikit lebih halus jika arrest memanjang
+      const ampScale = Math.max(0.42, 1 - state.arrestMinutes * 0.14);
+      return cprArtifact + ampScale * (
+        Math.sin(tMs * 0.041) * 26 +
+        Math.sin(tMs * 0.079 + 1.1) * 19 +
+        Math.cos(tMs * 0.024) * 13 +
+        (Math.random() - 0.5) * 8
+      );
+    }
+
+    if (r === "torsades") {
+      // Torsades de Pointes: siklus cepat (~210 bpm) dengan amplop berputar & pergeseran fase
+      const twistEnv = Math.sin(tMs * 0.0038);
+      const qrsOsc = Math.sin(tMs * 0.027 + Math.sin(tMs * 0.0038) * 1.2);
+      const qrsSharp = Math.sign(qrsOsc) * Math.pow(Math.abs(qrsOsc), 0.72);
+      return cprArtifact + twistEnv * qrsSharp * 54 + Math.cos(tMs * 0.011) * 8 + (Math.random() - 0.5) * 2.5;
+    }
+
+    // Irama dengan detak terorganisasi
+    const effectiveHR = Math.max(14, state.hr || 60);
+    let basePeriod = 60000 / effectiveHR;
+    if (r === "aflutter") {
+      const ratio = Math.max(1, Math.round(basePeriod / 200));
+      basePeriod = ratio * 200; // sinkron dengan gelombang flutter 300 bpm (200 ms)
+    }
+
+    // Pastikan perubahan HR langsung dirasakan pada detak berikutnya
+    if (r !== "af" && currentBeatPeriodMs > basePeriod && (tMs - lastBeatClockMs) >= basePeriod) {
+      currentBeatPeriodMs = basePeriod;
+    }
+
+    const inAvBlock = performance.now() < avBlockUntil;
+
+    if (tMs - lastBeatClockMs >= currentBeatPeriodMs) {
+      lastBeatClockMs = tMs;
+      currentBeatPeriodMs = (r === "af")
+        ? basePeriod * (0.55 + Math.random() * 0.9)
+        : basePeriod;
+      if (allowBeatTrigger && !inAvBlock) {
+        triggerBeatIndicator();
+      }
+    }
+
+    const dt = tMs - lastBeatClockMs;
+    let y = cprArtifact;
+
+    // Aktivitas atrium kontinu untuk AF & Atrial Flutter
+    if (r === "af") {
+      y += Math.sin(tMs * 0.075) * 3.8 + Math.cos(tMs * 0.13) * 2.8 + Math.sin(tMs * 0.041) * 2.0;
+    } else if (r === "aflutter") {
+      // Sawtooth 300 bpm (periode 200 ms)
+      const fPhase = (tMs % 200) / 200;
+      y += (fPhase < 0.72) ? (-11 * (fPhase / 0.72)) : (-11 + 14 * ((fPhase - 0.72) / 0.28));
+    }
+
+    // Jika sedang jeda AV transient dari Adenosin/Vagal, sembunyikan konduksi ventrikel
+    if (inAvBlock) {
+      return y + (Math.random() - 0.5) * 1.2;
+    }
+
+    const compact = currentBeatPeriodMs < 430;
+    const qCenter = compact ? 55 : 135;
+
+    // Gelombang P (Sinus non-paced & Bradikardia)
+    if ((r === "sinus" && !state.paced) || r === "brady") {
+      y += gaussian(dt, qCenter - 70, 14, -9.5);
+    } else if (r === "wpw") {
+      // PR memendek
+      y += gaussian(dt, qCenter - 46, 12, -8.5);
+    }
+
+    // Spike Transcutaneous Pacing (garis vertikal tajam sebelum QRS melebar)
+    if (state.paced && r === "sinus") {
+      if (dt >= qCenter - 26 && dt <= qCenter - 19) {
+        y -= 66;
+      }
+      // Captured wide QRS + discordant T
+      y += gaussian(dt, qCenter + 8, 17, -48);
+      y += gaussian(dt, qCenter + 54, 22, 20);
+      return y + (Math.random() - 0.5) * 1.2;
+    }
+
+    // Kompleks QRS & Gelombang T
+    if (r === "vt" || r === "pvt") {
+      // QRS lebar monomorfik (>120 ms) + ST-T diskordan
+      y += gaussian(dt, qCenter, 19, -56);
+      y += gaussian(dt, qCenter + 52, 24, 24);
+    } else if (r === "wpw") {
+      // Gelombang delta (slurred upstroke) + QRS agak lebar + discordant T
+      y += gaussian(dt, qCenter - 16, 11, -22);
+      y += gaussian(dt, qCenter + 2, 7.5, -54);
+      y += gaussian(dt, qCenter + 18, 6, 16);
+      y += gaussian(dt, qCenter + 95, 22, 12);
+    } else {
+      // QRS sempit (Sinus, AF, AFlutter, SVT, Brady, PEA)
+      y += gaussian(dt, qCenter - 9, 3.5, 6.5);   // Q
+      y += gaussian(dt, qCenter, 4.8, -60);      // R tajam
+      y += gaussian(dt, qCenter + 10, 4.2, 15);  // S
+      const tCenter = compact ? (qCenter + 82) : (qCenter + 122);
+      const tSigma = compact ? 18 : 25;
+      y += gaussian(dt, tCenter, tSigma, -14);   // T
+    }
+
+    return y + (Math.random() - 0.5) * 1.2;
+  }
+
+  function drawECG(now) {
+    resizeCanvas();
+
+    if (lastFrameTime === null) lastFrameTime = now;
+    const frameDt = Math.min(50, Math.max(1, now - lastFrameTime));
+    lastFrameTime = now;
+
+    // Hitung jumlah kolom piksel yang harus digambar agar kecepatan tetap 125 px/s (25 mm/s)
+    const advancePxFloat = (frameDt / 1000) * PX_PER_SEC;
+    const steps = Math.max(1, Math.round(advancePxFloat));
+    const subMs = MS_PER_PX / 4; // oversampling 4x per piksel (tiap 2 ms) agar puncak R tajam konsisten
+
+    for (let s = 0; s < steps; s++) {
+      let minV = Infinity;
+      let maxV = -Infinity;
+      for (let k = 0; k < 4; k++) {
+        simClockMs += subMs;
+        const val = computeSample(simClockMs, k === 0);
+        if (val < minV) minV = val;
+        if (val > maxV) maxV = val;
+      }
+      traceMin[sweepX] = minV;
+      traceMax[sweepX] = maxV;
+      sweepX = (sweepX + 1) % canvasCssWidth;
+    }
+
+    // Latar belakang gelap monitor
+    ctx.fillStyle = "#04070b";
+    ctx.fillRect(0, 0, canvasCssWidth, canvasCssHeight);
+
+    // Grid EKG minor (5px = 1mm) & mayor (25px = 5mm = 200ms)
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(0, 255, 102, 0.045)";
+    ctx.beginPath();
+    for (let x = 0; x < canvasCssWidth; x += 5) {
+      if (x % 25 !== 0) { ctx.moveTo(x, 0); ctx.lineTo(x, canvasCssHeight); }
+    }
+    for (let y = 0; y < canvasCssHeight; y += 5) {
+      if (y % 25 !== 0) { ctx.moveTo(0, y); ctx.lineTo(canvasCssWidth, y); }
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(0, 255, 102, 0.13)";
+    ctx.beginPath();
+    for (let x = 0; x < canvasCssWidth; x += 25) {
+      ctx.moveTo(x, 0); ctx.lineTo(x, canvasCssHeight);
+    }
+    for (let y = 0; y < canvasCssHeight; y += 25) {
+      ctx.moveTo(0, y); ctx.lineTo(canvasCssWidth, y);
+    }
+    ctx.stroke();
+
+    // Gambar jejak sweeping dengan erase-bar 22px di depan kursor
+    const midY = canvasCssHeight / 2 + 12;
+    const gapWidth = 22;
+    const isGap = (x) => {
+      const dist = (x - sweepX + canvasCssWidth) % canvasCssWidth;
+      return dist < gapWidth;
+    };
+
+    ctx.strokeStyle = state.dead ? "#ef4444" : "#00ff66";
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+
+    let drawing = false;
+    for (let x = 0; x < canvasCssWidth; x++) {
+      if (isGap(x) || traceMin[x] === null) {
+        drawing = false;
+        continue;
+      }
+      const yTop = midY + traceMin[x];
+      const yBot = midY + traceMax[x];
+      const yMid = (yTop + yBot) * 0.5;
+      if (!drawing) {
+        ctx.moveTo(x, yMid);
+        drawing = true;
+      } else {
+        ctx.lineTo(x, yTop);
+        if (Math.abs(yBot - yTop) > 1.5) ctx.lineTo(x, yBot);
+      }
+    }
+    ctx.stroke();
+
+    // Titik fosfor bercahaya pada ujung sweep
+    const headIdx = (sweepX - 1 + canvasCssWidth) % canvasCssWidth;
+    if (traceMin[headIdx] !== null) {
+      const headY = midY + (traceMin[headIdx] + traceMax[headIdx]) * 0.5;
+      ctx.fillStyle = state.dead ? "#fca5a5" : "#a7f3d0";
+      ctx.beginPath();
+      ctx.arc(headIdx, headY, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Efek flash saat shock delivered
+    if (now < shockFlashUntil) {
+      const alpha = ((shockFlashUntil - now) / 450) * 0.42;
+      ctx.fillStyle = `rgba(251, 191, 36, ${alpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, canvasCssWidth, canvasCssHeight);
+    }
+
+    requestAnimationFrame(drawECG);
+  }
+
+  // === EVENT BINDINGS ===
+  document.getElementById("btnLoad").addEventListener("click", loadScenario);
+  document.getElementById("btnReset").addEventListener("click", loadScenario);
+  document.getElementById("btnClearLog").addEventListener("click", () => {
+    elLog.innerHTML = "";
+    addLog("Tampilan log dibersihkan (state simulasi tetap aktif).", "info");
+  });
+
+  document.getElementById("btnObserve").addEventListener("click", () => {
+    advance({ effectiveTherapy: false, isObservation: true, sourceLabel: "Observasi klinis (+1 menit)" });
+  });
+  document.getElementById("btnAdvance").addEventListener("click", () => {
+    advance({ effectiveTherapy: false, isObservation: false, sourceLabel: "Waktu dimajukan (+1 menit)" });
+  });
+
+  document.querySelectorAll("[data-action]").forEach(btn => {
+    btn.addEventListener("click", () => handleIntervention(btn.getAttribute("data-action")));
+  });
+
+  // Inisialisasi awal
+  window.addEventListener("resize", resizeCanvas);
+  loadScenario();
+  requestAnimationFrame(drawECG);
+})();
+</script>
+</body>
+</html>
